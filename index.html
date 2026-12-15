@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de ALE Proporcional</title>
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--ink:#172033;--muted:#667085;--line:#e4e8ef;--blue:#2457c5;--blue2:#1b449e;--green:#16835d;--shadow:0 12px 35px rgba(25,42,70,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Arial,Helvetica,sans-serif}
+header{background:linear-gradient(120deg,#142b55,#2457c5);color:#fff;padding:30px 20px}
+.header-inner,main{max-width:1100px;margin:auto}header .eyebrow{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;opacity:.8}h1{margin:7px 0;font-size:clamp(25px,4vw,34px)}header p{margin:0;opacity:.85}
+main{padding:25px 18px 50px}.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:var(--shadow);margin-bottom:18px}
+h2{font-size:18px;margin:0 0 18px}h3{font-size:15px;margin:0 0 10px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field.full{grid-column:1/-1}
+label{display:block;font-weight:700;font-size:13px;margin-bottom:6px}
+input{width:100%;padding:12px 13px;border:1px solid #cfd6e2;border-radius:9px;font:inherit;color:var(--ink);background:#fff}
+input:focus{outline:3px solid rgba(36,87,197,.13);border-color:var(--blue)}
+.hint{font-size:12px;color:var(--muted);margin-top:5px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+button{border:0;border-radius:9px;padding:11px 16px;font-weight:700;cursor:pointer;font-size:14px;transition:background .15s,opacity .15s}
+.primary{background:var(--blue);color:#fff}.primary:hover{background:var(--blue2)}
+.secondary{background:#edf1f8;color:#26344d}.secondary:hover{background:#e1e7f2}
+.danger{background:#fff0f0;color:#a32c2c}.danger:hover{background:#ffe2e2}
+.result{background:#f6f8fc;border:1px solid var(--line);border-radius:12px;padding:17px}
+.amount{font-size:34px;font-weight:800;color:var(--green);margin:4px 0 12px}
+.step{display:flex;justify-content:space-between;gap:15px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.step:last-child{border:0}.step span:first-child{color:var(--muted)}
+.notice{font-size:12px;color:var(--muted);margin-top:13px}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:650px}
+th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:11px;text-transform:uppercase}
+.empty{text-align:center;color:var(--muted);padding:25px}
+.footer{text-align:center;color:var(--muted);font-size:12px;margin-top:12px}
+.msg-box{display:none;margin-bottom:16px;padding:12px 15px;border-radius:10px;font-size:13px;font-weight:700;align-items:center;justify-content:space-between;gap:12px}
+.msg-box.show{display:flex}
+.msg-box.error{background:#fff0f0;color:#a32c2c;border:1px solid #f5c2c2}
+.msg-box.info{background:#eef4ff;color:#1b449e;border:1px solid #c6d8ff}
+.msg-box button{padding:5px 10px;font-size:12px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.card{padding:17px}}
+@media print{body{background:#fff}.no-print,header,.history,.msg-box{display:none!important}main{padding:0}.grid{display:block}.card{box-shadow:none;border:0;padding:0}.result{background:#fff}}
+</style>
+</head>
+<body>
+<header><div class="header-inner">
+<div class="eyebrow">Ferramenta de apoio • Recursos Humanos</div>
+<h1>Calculadora de ALE proporcional</h1>
+<p>Apuração automática do Auxílio de Local de Exercício conforme carga horária e dias trabalhados.</p>
+</div></header>
+<main>
+<div id="feedback" class="msg-box" role="alert">
+  <span id="feedbackText"></span>
+  <div id="feedbackActions" style="display:flex;gap:8px"></div>
+</div>
+<div class="grid">
+<section>
+<div class="card">
+<h2>1. Identificação do servidor</h2>
+<div class="fields">
+<div class="field full"><label for="nome">Nome completo</label><input id="nome" placeholder="Nome do servidor"></div>
+<div class="field full"><label for="rg">RG</label><input id="rg" placeholder="RG"></div>
+<div class="field"><label for="inicio">Início do período</label><input id="inicio" type="date"></div>
+<div class="field"><label for="fim">Fim do período</label><input id="fim" type="date"></div>
+<div class="field full"><div class="hint" id="periodoHint">O intervalo entre o início e o fim do período pode ter no máximo 30 dias.</div></div>
+</div>
+</div>
+<div class="card">
+<h2>2. Dados para o cálculo</h2>
+<div class="fields">
+<div class="field"><label for="integral">ALE integral (R$)</label><input id="integral" type="number" min="0" step="0.01" value="585.97"></div>
+<div class="field"><label for="cargaIntegral">Carga horária integral (horas)</label><input id="cargaIntegral" type="number" value="200" readonly style="background:#f3f5f9;color:#667085;cursor:not-allowed"></div>
+<div class="field"><label for="carga">Carga horária mensal do servidor</label><input id="carga" type="number" min="0" step="0.01" placeholder="Ex.: 60"></div>
+<div class="field"><label for="dias">Dias efetivamente trabalhados</label><input id="dias" type="number" min="0" max="30" step="1" placeholder="Ex.: 9"></div>
+<div class="field full"><label for="baseDias">Base de dias do mês</label><input id="baseDias" type="number" min="1" step="1" value="30"><div class="hint">Conforme a metodologia apresentada, a base padrão é de 30 dias.</div></div>
+</div>
+<div class="actions no-print">
+<button class="primary" id="salvar">Calcular e salvar</button>
+<button class="secondary" id="limpar">Limpar campos</button>
+</div>
+</div>
+</section>
+<aside>
+<div class="card" id="resultado">
+<h2>3. Resultado da apuração</h2>
+<div class="result">
+<div class="hint">Valor proporcional devido</div>
+<div class="amount" id="valorFinal">R$ 0,00</div>
+<div class="step"><span>Valor por hora</span><strong id="porHora">—</strong></div>
+<div class="step"><span>Valor mensal pela carga</span><strong id="mensal">—</strong></div>
+<div class="step"><span>Valor diário</span><strong id="diario">—</strong></div>
+<div class="step"><span>Dias considerados</span><strong id="diasResumo">—</strong></div>
+</div>
+<p class="notice">O cálculo mantém a precisão durante as etapas e arredonda o valor final para centavos, conforme o exemplo informado.</p>
+<div class="actions no-print">
+<button class="secondary" id="memoria">Imprimir / salvar memória de cálculo</button>
+</div>
+</div>
+<div class="card">
+<h2>Critério utilizado</h2>
+<p class="hint">Valor integral ÷ carga horária integral = valor por hora.</p>
+<p class="hint">Valor por hora × carga horária do servidor = valor mensal correspondente.</p>
+<p class="hint">Valor mensal ÷ 30 dias = valor diário.</p>
+<p class="hint">Valor diário × dias efetivamente trabalhados = valor proporcional devido.</p>
+</div>
+</aside>
+</div>
+<div class="card history">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+<h2 style="margin:0">Histórico de cálculos</h2>
+<div class="actions" style="margin:0">
+<button class="secondary" id="exportar">Exportar histórico (Excel/CSV)</button>
+<button class="danger" id="apagarHistorico">Apagar histórico</button>
+</div>
+</div>
+<div class="table-wrap" style="margin-top:14px">
+<table><thead><tr><th>Data do cálculo</th><th>Servidor</th><th>RG</th><th>Período</th><th>Carga</th><th>Dias</th><th>Valor devido</th></tr></thead>
+<tbody id="historico"><tr><td colspan="7" class="empty">Nenhum cálculo salvo até o momento.</td></tr></tbody></table>
+</div>
+</div>
+<div class="footer">Calculadora de apoio. Confira os dados funcionais e os critérios vigentes antes de utilizar o resultado em procedimento administrativo.</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const campos = ['nome','rg','inicio','fim','integral','cargaIntegral','carga','dias','baseDias'];
+let ultimoCalculo = null;
+let historico = [];
+try {
+  historico = JSON.parse(localStorage.getItem('historicoALE') || '[]');
+} catch (e) {
+  historico = [];
+}
+
+const moeda = n => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const numero = n => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 5, maximumFractionDigits: 5 });
+const dataBR = v => v ? v.split('-').reverse().join('/') : 'Não informado';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Exibe mensagens amigáveis no topo sem usar alert() ou confirm()
+function mostrarMensagem(texto, tipo = 'error', acoes = []) {
+  const box = $('feedback');
+  const txt = $('feedbackText');
+  const act = $('feedbackActions');
+  box.className = `msg-box show ${tipo}`;
+  txt.textContent = texto;
+  act.innerHTML = '';
+
+  if (acoes.length) {
+    acoes.forEach(a => {
+      const btn = document.createElement('button');
+      btn.textContent = a.label;
+      btn.className = a.className || 'secondary';
+      btn.onclick = () => {
+        limparMensagem();
+        a.onClick();
+      };
+      act.appendChild(btn);
+    });
+  } else {
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = 'Fechar';
+    closeBtn.className = 'secondary';
+    closeBtn.onclick = limparMensagem;
+    act.appendChild(closeBtn);
+  }
+}
+
+function limparMensagem() {
+  $('feedback').className = 'msg-box';
+  $('feedbackText').textContent = '';
+  $('feedbackActions').innerHTML = '';
+}
+
+// Soma dias a uma data YYYY-MM-DD em UTC para evitar problemas de fuso horário
+function adicionarDiasISO(isoDate, diasParaSomar) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + diasParaSomar));
+  return dt.toISOString().slice(0, 10);
+}
+
+// Calcula a diferença inclusiva em dias corridos entre duas datas YYYY-MM-DD
+function calcularDiasPeriodo(inicioISO, fimISO) {
+  const [y1, m1, d1] = inicioISO.split('-').map(Number);
+  const [y2, m2, d2] = fimISO.split('-').map(Number);
+  const t1 = Date.UTC(y1, m1 - 1, d1);
+  const t2 = Date.UTC(y2, m2 - 1, d2);
+  return Math.round((t2 - t1) / 86400000) + 1;
+}
+
+// Atualiza limites dinâmicos (min/max) nos seletores de data para impedir intervalos > 30 dias
+function sincronizarLimitesPeriodo() {
+  const inicioEl = $('inicio');
+  const fimEl = $('fim');
+  const hintEl = $('periodoHint');
+  const ini = inicioEl.value;
+  const fim = fimEl.value;
+
+  if (ini) {
+    fimEl.min = ini;
+    fimEl.max = adicionarDiasISO(ini, 29); // 30 dias corridos inclusivos
+  } else {
+    fimEl.removeAttribute('min');
+    fimEl.removeAttribute('max');
+  }
+
+  if (fim) {
+    inicioEl.max = fim;
+    inicioEl.min = adicionarDiasISO(fim, -29); // 30 dias corridos inclusivos
+  } else {
+    inicioEl.removeAttribute('min');
+    inicioEl.removeAttribute('max');
+  }
+
+  if (ini && fim) {
+    const totalDias = calcularDiasPeriodo(ini, fim);
+    if (totalDias < 1) {
+      hintEl.textContent = 'Atenção: a data final não pode ser anterior à data inicial.';
+      hintEl.style.color = '#a32c2c';
+    } else if (totalDias > 30) {
+      hintEl.textContent = `Período selecionado possui ${totalDias} dias. O limite máximo é de 30 dias.`;
+      hintEl.style.color = '#a32c2c';
+    } else {
+      hintEl.textContent = `Período selecionado: ${totalDias} dia${totalDias > 1 ? 's' : ''} corrido${totalDias > 1 ? 's' : ''} (dentro do limite de 30 dias).`;
+      hintEl.style.color = '#16835d';
+    }
+  } else {
+    hintEl.textContent = 'O intervalo entre o início e o fim do período pode ter no máximo 30 dias.';
+    hintEl.style.color = '';
+  }
+}
+
+function obterDados() {
+  const integral = Number($('integral').value);
+  const cargaIntegral = 200;
+  const carga = Number($('carga').value);
+  const dias = Number($('dias').value);
+  const baseDias = Number($('baseDias').value);
+  const inicio = $('inicio').value;
+  const fim = $('fim').value;
+
+  if (
+    !Number.isFinite(integral) || integral <= 0 ||
+    !Number.isFinite(cargaIntegral) || cargaIntegral <= 0 ||
+    !Number.isFinite(carga) || carga <= 0 ||
+    !Number.isFinite(dias) || dias < 0 ||
+    !Number.isFinite(baseDias) || baseDias <= 0
+  ) {
+    throw new Error('Preencha valores válidos para ALE integral, carga horária integral, carga do servidor, dias trabalhados e base de dias.');
+  }
+
+  if (dias > baseDias) {
+    throw new Error('A quantidade de dias trabalhados não pode ser maior que a base de dias informada.');
+  }
+
+  if (inicio && fim) {
+    if (fim < inicio) {
+      throw new Error('A data final do período não pode ser anterior à data inicial.');
+    }
+    const diasNoPeriodo = calcularDiasPeriodo(inicio, fim);
+    if (diasNoPeriodo > 30) {
+      throw new Error(`O intervalo entre início e fim do período é de ${diasNoPeriodo} dias. O máximo permitido é de 30 dias.`);
+    }
+  }
+
+  const porHora = integral / cargaIntegral;
+  const mensal = porHora * carga;
+  const diario = mensal / baseDias;
+  const bruto = diario * dias;
+  const final = Math.round((bruto + Number.EPSILON) * 100) / 100;
+
+  return {
+    nome: $('nome').value.trim(),
+    rg: $('rg').value.trim(),
+    inicio,
+    fim,
+    integral,
+    cargaIntegral,
+    carga,
+    dias,
+    baseDias,
+    porHora,
+    mensal,
+    diario,
+    bruto,
+    final,
+    dataCalculo: new Date().toLocaleString('pt-BR')
+  };
+}
+
+function mostrar(d) {
+  $('valorFinal').textContent = moeda(d.final);
+  $('porHora').textContent = moeda(d.porHora) + ' (' + numero(d.porHora) + ')';
+  $('mensal').textContent = moeda(d.mensal);
+  $('diario').textContent = moeda(d.diario);
+  $('diasResumo').textContent = d.dias + ' de ' + d.baseDias + ' dias';
+}
+
+function calcular(salvar = false) {
+  try {
+    limparMensagem();
+    const d = obterDados();
+    ultimoCalculo = d;
+    mostrar(d);
+    if (salvar) {
+      historico.unshift(d);
+      localStorage.setItem('historicoALE', JSON.stringify(historico));
+      renderHistorico();
+      mostrarMensagem('Cálculo realizado e salvo no histórico com sucesso.', 'info');
+    }
+  } catch (e) {
+    mostrarMensagem(e.message, 'error');
+  }
+}
+
+function renderHistorico() {
+  const tbody = $('historico');
+  if (!historico.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">Nenhum cálculo salvo até o momento.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = historico.map(d => `
+    <tr>
+      <td>${esc(d.dataCalculo)}</td>
+      <td>${esc(d.nome || 'Não informado')}</td>
+      <td>${esc(d.rg || '—')}</td>
+      <td>${dataBR(d.inicio)} a ${dataBR(d.fim)}</td>
+      <td>${d.carga}h</td>
+      <td>${d.dias}</td>
+      <td><strong>${moeda(d.final)}</strong></td>
+    </tr>
+  `).join('');
+}
+
+$('inicio').addEventListener('change', sincronizarLimitesPeriodo);
+$('fim').addEventListener('change', sincronizarLimitesPeriodo);
+
+$('salvar').addEventListener('click', () => calcular(true));
+
+$('limpar').addEventListener('click', () => {
+  limparMensagem();
+  campos.forEach(id => {
+    $(id).value = ['integral', 'cargaIntegral', 'baseDias'].includes(id)
+      ? { integral: '585.97', cargaIntegral: '200', baseDias: '30' }[id]
+      : '';
+  });
+  sincronizarLimitesPeriodo();
+  ultimoCalculo = null;
+  $('valorFinal').textContent = 'R$ 0,00';
+  $('porHora').textContent = '—';
+  $('mensal').textContent = '—';
+  $('diario').textContent = '—';
+  $('diasResumo').textContent = '—';
+});
+
+['integral', 'cargaIntegral', 'carga', 'dias', 'baseDias', 'inicio', 'fim'].forEach(id => {
+  $(id).addEventListener('input', () => {
+    try {
+      const d = obterDados();
+      ultimoCalculo = d;
+      mostrar(d);
+    } catch (e) {
+      // Ignora erros parciais durante a digitação
+    }
+  });
+});
+
+$('memoria').addEventListener('click', () => {
+  try {
+    limparMensagem();
+    const d = obterDados();
+    ultimoCalculo = d;
+    mostrar(d);
+    const w = window.open('', '_blank');
+    if (!w) {
+      mostrarMensagem('Permita a abertura de janelas pop-up no navegador para gerar a memória de cálculo.', 'error');
+      return;
+    }
+    w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Memória de cálculo - ALE</title><style>body{font:14px Arial;max-width:800px;margin:40px auto;color:#222}h1{font-size:22px}table{width:100%;border-collapse:collapse;margin:20px 0}td{padding:10px;border-bottom:1px solid #ddd}td:first-child{color:#555;width:65%}.total{font-size:20px;font-weight:bold}small{color:#666}@media print{button{display:none}}</style></head><body><h1>Memória de cálculo – Auxílio de Local de Exercício (ALE)</h1><p><b>Servidor:</b> ${esc(d.nome || 'Não informado')}<br><b>RG:</b> ${esc(d.rg || 'Não informado')}<br><b>Período:</b> ${dataBR(d.inicio)} a ${dataBR(d.fim)}</p><table><tr><td>Valor integral do ALE</td><td>${moeda(d.integral)}</td></tr><tr><td>Carga horária integral</td><td>${d.cargaIntegral} horas</td></tr><tr><td>Valor por hora (ALE integral ÷ carga integral)</td><td>${moeda(d.porHora)} (${numero(d.porHora)})</td></tr><tr><td>Carga horária mensal do servidor</td><td>${d.carga} horas</td></tr><tr><td>Valor mensal correspondente (valor por hora × carga do servidor)</td><td>${moeda(d.mensal)}</td></tr><tr><td>Base de dias</td><td>${d.baseDias} dias</td></tr><tr><td>Valor diário (valor mensal ÷ base de dias)</td><td>${moeda(d.diario)}</td></tr><tr><td>Dias efetivamente trabalhados</td><td>${d.dias} dias</td></tr><tr class="total"><td>VALOR PROPORCIONAL DEVIDO</td><td>${moeda(d.final)}</td></tr></table><p><b>Metodologia:</b> (ALE integral ÷ carga horária integral) × carga horária mensal do servidor ÷ base de dias × dias efetivamente trabalhados.</p><small>Memória gerada em ${esc(d.dataCalculo)}. O cálculo mantém a precisão nas etapas intermediárias e arredonda o resultado final para centavos.</small><p style="margin-top:45px">_________________________________________<br>Responsável pela conferência</p><button onclick="window.print()">Imprimir / Salvar em PDF</button></body></html>`);
+    w.document.close();
+  } catch (e) {
+    mostrarMensagem(e.message, 'error');
+  }
+});
+
+$('exportar').addEventListener('click', () => {
+  if (!historico.length) {
+    mostrarMensagem('Ainda não há cálculos salvos para exportar.', 'error');
+    return;
+  }
+  const cols = ['Data do cálculo', 'Nome', 'RG', 'Início', 'Fim', 'ALE integral', 'Carga integral', 'Carga servidor', 'Dias trabalhados', 'Base dias', 'Valor por hora', 'Valor mensal', 'Valor diário', 'Valor devido'];
+  const linhas = historico.map(d => [d.dataCalculo, d.nome, d.rg, dataBR(d.inicio), dataBR(d.fim), d.integral, d.cargaIntegral, d.carga, d.dias, d.baseDias, d.porHora, d.mensal, d.diario, d.final]);
+  const csv = [cols, ...linhas].map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\r\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'historico_calculos_ALE.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+$('apagarHistorico').addEventListener('click', () => {
+  if (!historico.length) {
+    mostrarMensagem('O histórico já está vazio.', 'info');
+    return;
+  }
+  mostrarMensagem('Deseja realmente apagar todo o histórico salvo neste navegador?', 'error', [
+    {
+      label: 'Sim, apagar tudo',
+      className: 'danger',
+      onClick: () => {
+        historico = [];
+        localStorage.removeItem('historicoALE');
+        renderHistorico();
+        mostrarMensagem('Histórico apagado com sucesso.', 'info');
+      }
+    },
+    {
+      label: 'Cancelar',
+      className: 'secondary',
+      onClick: () => {}
+    }
+  ]);
+});
+
+renderHistorico();
+</script>
+</body></html>
